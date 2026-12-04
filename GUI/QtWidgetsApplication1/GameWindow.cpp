@@ -193,6 +193,103 @@ GameWindow::GameWindow(QWidget* parent)
 
     setCentralWidget(pagini);
 
+    // Create the end-game screen
+    auto* paginaFinal = new QLabel();
+
+    paginaFinal->setPixmap(QPixmap(":/images/arena_meniu.png"));
+    paginaFinal->setScaledContents(true);
+    paginaFinal->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+
+    auto* layoutFinal = new QVBoxLayout(paginaFinal);
+    auto* mesajFinal = new QLabel();
+
+
+    mesajFinal->setAlignment(Qt::AlignCenter);
+    mesajFinal->setMinimumHeight(110);
+
+    mesajFinal->setStyleSheet(
+        "color: #FFE5A0;"
+        "font-family: Georgia;"
+        "font-size: 68px;"
+        "font-weight: bold;"
+        "background: qlineargradient("
+        "x1:0, y1:0, x2:1, y2:0,"
+        "stop:0 rgba(25, 15, 5, 0),"
+        "stop:0.2 rgba(25, 15, 5, 160),"
+        "stop:0.8 rgba(25, 15, 5, 160),"
+        "stop:1 rgba(25, 15, 5, 0));"
+    );
+
+    // Add a shadow behind the title
+    auto* umbraMesaj = new QGraphicsDropShadowEffect(mesajFinal);
+    umbraMesaj->setBlurRadius(16);
+    umbraMesaj->setOffset(4, 5);
+    umbraMesaj->setColor(QColor(25, 15, 5, 230));
+
+    mesajFinal->setGraphicsEffect(umbraMesaj);
+
+    auto* butonRestart = new QPushButton("JOACA DIN NOU");
+    butonRestart->setFixedSize(360, 105);
+    butonRestart->setCursor(Qt::PointingHandCursor);
+    butonRestart->setStyleSheet(
+        "QPushButton {"
+        "border: none;"
+        "border-image: url(:/images/buton_start_medieval.png);"
+        "color: #FFE2A0;"
+        "font-family: Georgia;"
+        "font-size: 23px;"
+        "font-weight: bold;"
+        "}"
+        "QPushButton:hover { color: white; }"
+    );
+
+
+    // Golden decorative elements
+    auto* ornamentSus = new QLabel("────── ◆ ──────");
+    auto* ornamentJos = new QLabel("────── ◆ ──────");
+
+    ornamentSus->setAlignment(Qt::AlignCenter);
+    ornamentJos->setAlignment(Qt::AlignCenter);
+
+    ornamentSus->setStyleSheet(
+        "color: #F5C45A; font-size: 22px; background: transparent;"
+    );
+
+    ornamentJos->setStyleSheet(
+        "color: #F5C45A; font-size: 22px; background: transparent;"
+    );
+
+
+
+    layoutFinal->addStretch(3);
+    layoutFinal->addWidget(ornamentSus);
+    layoutFinal->addWidget(mesajFinal);
+    layoutFinal->addWidget(ornamentJos);
+    layoutFinal->addSpacing(30);
+    layoutFinal->addWidget(butonRestart, 0, Qt::AlignHCenter);
+    layoutFinal->addStretch(5);
+
+
+    pagini->addWidget(paginaFinal);
+
+    // Restart the match
+    connect(butonRestart, &QPushButton::clicked, this,
+        [this, pagini, paginaJoc]()
+        {
+            game_.restart();
+
+            ui.soldatButton->setChecked(true);
+            ui.energyWidget->setEnergy(
+                game_.getPlayerEnergy(),
+                game_.getMaxEnergy()
+            );
+
+            ui.boardArea->update();
+            pagini->setCurrentWidget(paginaJoc);
+        });
+
+
+
     ui.menuBar->hide();
     ui.mainToolBar->hide();
     ui.statusBar->hide();
@@ -239,12 +336,35 @@ GameWindow::GameWindow(QWidget* parent)
     // Update gameplay and energy
     auto* gameTimer = new QTimer(this);
 
-    connect(gameTimer, &QTimer::timeout, this, [this, pagini]()
+    connect(gameTimer, &QTimer::timeout, this,
+        [this, pagini, paginaFinal, mesajFinal]()
         {
             if (pagini->currentIndex() != 1)
                 return;
 
             game_.update(0.016);
+
+
+            // Check whether the match has ended
+            if (game_.isGameOver())
+            {
+                bool rosuDistrus =
+                    game_.getBoard().getPlayerCastle().isDestroyed();
+
+                bool albastruDistrus =
+                    game_.getBoard().getComputerCastle().isDestroyed();
+
+                if (rosuDistrus && albastruDistrus)
+                    mesajFinal->setText("REMIZA!");
+                else if (albastruDistrus)
+                    mesajFinal->setText("VICTORIE!");
+                else
+                    mesajFinal->setText("INFRANGERE!");
+
+                pagini->setCurrentWidget(paginaFinal);
+                return;
+            }
+
 
             ui.energyWidget->setEnergy(
                 game_.getPlayerEnergy(),
@@ -291,7 +411,7 @@ GameWindow::GameWindow(QWidget* parent)
     auto* computerTimer = new QTimer(this);
 
     connect(computerTimer, &QTimer::timeout, this,
-        [this, pagini, bandaSus = true]() mutable
+        [this, pagini, bandaSus = true, tipUrmator = 0]() mutable
         {
             if (pagini->currentIndex() != 1 || game_.isGameOver())
                 return;
@@ -335,16 +455,60 @@ GameWindow::GameWindow(QWidget* parent)
             else
                 banda = bandaSus ? Lane::Top : Lane::Bottom;
 
-            // Set computer unit movement speed to 500
-            UnitStats stats = UnitStats::getDefaultsFor(UnitType::Soldat);
+
+            // Select the next computer unit
+            const UnitType tipuri[] = {
+                UnitType::Soldat,
+                UnitType::Tanc,
+                UnitType::Arcas,
+                UnitType::Cercetas,
+                UnitType::Mag
+            };
+
+            UnitType tip = tipuri[tipUrmator];
+
+
+            int rosiiPeBanda = 0;
+            bool existaCavaler = false;
+            bool existaAtacLaDistanta = false;
+
+            // Check enemy units on the selected lane
+            for (const auto& unit : game_.getUnits())
+            {
+                if (!unit || !unit->isAlive())
+                    continue;
+
+                if (unit->getOwner() != PlayerSide::Player ||
+                    unit->getLane() != static_cast<int>(banda))
+                    continue;
+
+                rosiiPeBanda++;
+
+                if (unit->getType() == UnitType::Tanc)
+                    existaCavaler = true;
+
+                if (unit->getType() == UnitType::Arcas ||
+                    unit->getType() == UnitType::Mag)
+                    existaAtacLaDistanta = true;
+            }
+
+            // Choose a unit based on the enemy threat
+            if (rosiiPeBanda >= 3)
+                tip = UnitType::Tanc;
+            else if (existaCavaler)
+                tip = UnitType::Mag;
+            else if (existaAtacLaDistanta)
+                tip = UnitType::Cercetas;
+
+
+            UnitStats stats = UnitStats::getDefaultsFor(tip);
             stats.speed = 500.0;
 
-            (void)game_.spawnUnit(
-                UnitType::Soldat,
-                PlayerSide::Computer,
-                banda,
-                stats
-            );
+            if (game_.spawnUnit(tip, PlayerSide::Computer, banda, stats))
+            {
+                tipUrmator = (tipUrmator + 1) % 5;
+            }
+
 
             bandaSus = !bandaSus;
             ui.boardArea->update();
