@@ -114,6 +114,7 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\Core\BoundedValue.h" />
     <ClInclude Include="BoardWidget.h" />
     <QtMoc Include="EnergyWidget.h" />
   </ItemGroup>
