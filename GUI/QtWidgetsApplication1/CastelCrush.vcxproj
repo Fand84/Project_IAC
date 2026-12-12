@@ -107,6 +107,7 @@
     <QtUic Include="GameWindow.ui" />
     <QtMoc Include="GameWindow.h" />
     <ClCompile Include="..\..\Core\Board.cpp" />
+    <ClCompile Include="..\..\Core\Energy.cpp" />
     <ClCompile Include="..\..\Core\Game.cpp" />
     <ClCompile Include="BoardWidget.cpp" />
     <ClCompile Include="EnergyWidget.cpp" />
@@ -114,7 +115,13 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\Core\Board.h" />
     <ClInclude Include="..\..\Core\BoundedValue.h" />
+    <ClInclude Include="..\..\Core\Energy.h" />
+    <ClInclude Include="..\..\Core\Enums.h" />
+    <ClInclude Include="..\..\Core\Game.h" />
+    <ClInclude Include="..\..\Core\Unit.h" />
+    <ClInclude Include="..\..\Core\UnitStats.h" />
     <ClInclude Include="BoardWidget.h" />
     <QtMoc Include="EnergyWidget.h" />
   </ItemGroup>
