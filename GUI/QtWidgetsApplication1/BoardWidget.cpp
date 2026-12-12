@@ -10,10 +10,13 @@
 #include <QSize>
 #include <QDateTime>
 #include <QMouseEvent>
+#include <cmath>
+#include <algorithm>
 
 BoardWidget::BoardWidget(QWidget* parent)
     : QWidget(parent)
-{}
+{
+}
 
 void BoardWidget::setBoard(const Board* board)
 {
@@ -83,7 +86,6 @@ void BoardWidget::paintEvent(QPaintEvent*)
         Qt::FastTransformation
     );
 
-    // Calculate castle dimensions
     int latimeCastel = width() / 5;
     int inaltimeCastel = height() / 2;
 
@@ -97,7 +99,6 @@ void BoardWidget::paintEvent(QPaintEvent*)
         latimeCastel, inaltimeCastel, Qt::KeepAspectRatio
     );
 
-    // Calculate positions on the board
     int margine = -width() / 50;
     int liniaSus = height() * 45 / 100;
     int liniaJos = height() * 82 / 100;
@@ -105,7 +106,6 @@ void BoardWidget::paintEvent(QPaintEvent*)
     int xRosu = margine;
     int xAlbastru = width() - margine - dimensiuneAlbastra.width();
 
-    // Draw castles on both lanes
     for (int i = 0; i < 2; i++)
     {
         int linie = (i == 0) ? liniaSus : liniaJos;
@@ -123,7 +123,6 @@ void BoardWidget::paintEvent(QPaintEvent*)
         );
     }
 
-    // Draw units and health indicators
     deseneazaUnitati(
         painter,
         xRosu + dimensiuneRosie.width() - 20,
@@ -135,7 +134,6 @@ void BoardWidget::paintEvent(QPaintEvent*)
     deseneazaViata(painter);
 }
 
-// Render units and animations
 void BoardWidget::deseneazaUnitati(
     QPainter& painter, int inceput, int sfarsit,
     int liniaSus, int liniaJos) const
@@ -148,7 +146,7 @@ void BoardWidget::deseneazaUnitati(
     if (lungimeBanda <= 0)
         return;
 
-    // Load sprites only once
+   
     static const QPixmap soldatRosu(":/images/Personaje/soldat.png");
     static const QPixmap soldatAlbastru(":/images/Personaje/soldat_albastru.png");
 
@@ -180,7 +178,6 @@ void BoardWidget::deseneazaUnitati(
 
         bool esteRosu = unit->getOwner() == PlayerSide::Player;
 
-        // Select the unit sprite
         const QPixmap* imagine = esteRosu ? &soldatRosu : &soldatAlbastru;
 
         switch (unit->getType())
@@ -228,7 +225,7 @@ void BoardWidget::deseneazaUnitati(
             ? unit->getPositionX() >= lungimeBanda
             : unit->getPositionX() <= 0.0;
 
-        // Check for enemies within attack range
+       
         bool inAtac = false;
 
         for (const auto& adversar : game_->getUnits())
@@ -254,7 +251,20 @@ void BoardWidget::deseneazaUnitati(
             }
         }
 
-        // Select the walking or attack frame
+   
+        if (!inAtac)
+        {
+            double xCastelInamic = esteRosu
+                ? game_->getBoard().getComputerSpawnX()
+                : game_->getBoard().getPlayerSpawnX();
+
+            if (std::abs(xCastelInamic - unit->getPositionX()) <= unit->getRange())
+            {
+                inAtac = true;
+            }
+        }
+
+  
         int cadru = ajunsLaCastel
             ? 0
             : static_cast<int>(distanta / 9.0) % 4;
@@ -276,7 +286,7 @@ void BoardWidget::deseneazaUnitati(
             inaltimeCadru
         );
 
-        // Set unit dimensions
+    
         int latime = 70;
         int inaltime = 96;
 
@@ -319,10 +329,38 @@ void BoardWidget::deseneazaUnitati(
         );
 
         painter.drawPixmap(destinatie, *imagine, sursa);
+
+        int maxHp = unit->getMaxHp();
+        if (maxHp > 0)
+        {
+            int baraLatime = 44;
+            int baraInaltime = 5;
+            int baraX = x - baraLatime / 2;
+            int baraY = destinatie.top() - 8;
+
+            double procentHp = std::clamp(
+                static_cast<double>(unit->getHp()) / maxHp,
+                0.0,
+                1.0
+            );
+
+            painter.fillRect(
+                QRect(baraX - 1, baraY - 1, baraLatime + 2, baraInaltime + 2),
+                QColor(20, 20, 20, 200)
+            );
+
+            QColor culoareHp = esteRosu
+                ? QColor(220, 60, 60)
+                : QColor(60, 145, 240);
+
+            painter.fillRect(
+                QRect(baraX, baraY, static_cast<int>(baraLatime * procentHp), baraInaltime),
+                culoareHp
+            );
+        }
     }
 }
 
-// Render castle HP bars and match result
 void BoardWidget::deseneazaViata(QPainter& painter) const
 {
     if (board_ == nullptr)
@@ -331,7 +369,7 @@ void BoardWidget::deseneazaViata(QPainter& painter) const
     const Castle& rosu = board_->getPlayerCastle();
     const Castle& albastru = board_->getComputerCastle();
 
-    //Reuse the same drawing logic for both castles
+    
     auto deseneazaBara = [&painter](
         const Castle& castel, const QString& nume, int x)
         {
@@ -400,7 +438,7 @@ void BoardWidget::deseneazaViata(QPainter& painter) const
     }
 }
 
-// Handle lane selection by mouse click
+
 void BoardWidget::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton &&
