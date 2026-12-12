@@ -1,46 +1,51 @@
 #include "Energy.h"
-#include "Energy.h"
 
 Energy::Energy(double initial, double max, double regenRate) noexcept
-    : current_(std::min(initial, max)),
-    max_(max),
-    regenRate_(regenRate) {
+    : pool_(initial, max), regenRate_(regenRate)
+{
 }
 
-void Energy::update(double deltaTime) noexcept {
-    if (current_ < max_) {
-        current_ = std::min(max_, current_ + regenRate_ * deltaTime);
+void Energy::update(double deltaTime) noexcept
+{
+    if (deltaTime > 0.0 && regenRate_ > 0.0) {
+        pool_.increase(regenRate_ * deltaTime);
     }
 }
 
-bool Energy::canAfford(int cost) const noexcept {
-    return current_ >= static_cast<double>(cost);
+bool Energy::canAfford(int cost) const noexcept
+{
+    return cost >= 0 && pool_.getCurrent() >= static_cast<double>(cost);
 }
 
-bool Energy::consume(int cost) noexcept {
-    if (!canAfford(cost)) {
+bool Energy::consume(int cost) noexcept
+{
+    if (cost < 0) {
         return false;
     }
-    current_ -= static_cast<double>(cost);
-    return true;
+    return pool_.tryConsume(static_cast<double>(cost));
 }
 
-void Energy::reset(double initial) noexcept {
-    current_ = std::min(initial, max_);
+void Energy::reset(double initial) noexcept
+{
+    pool_.resetTo(initial);
 }
 
-double Energy::getCurrent() const noexcept {
-    return current_;
+double Energy::getCurrent() const noexcept
+{
+    return pool_.getCurrent();
 }
 
-double Energy::getMax() const noexcept {
-    return max_;
+double Energy::getMax() const noexcept
+{
+    return pool_.getMax();
 }
 
-double Energy::getRegenRate() const noexcept {
+double Energy::getRegenRate() const noexcept
+{
     return regenRate_;
 }
 
-void Energy::setRegenRate(double rate) noexcept {
+void Energy::setRegenRate(double rate) noexcept
+{
     regenRate_ = rate;
 }
