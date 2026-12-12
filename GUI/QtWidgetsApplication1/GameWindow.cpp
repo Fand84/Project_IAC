@@ -427,8 +427,8 @@ GameWindow::GameWindow(QWidget* parent)
                     numarAlbastri++;
                 }
             }
-
-            if (numarAlbastri >= 6)
+//decrease the limit for the maximum units
+            if (numarAlbastri >= 4)
                 return;
 
             int rosiiSus = 0;
@@ -514,7 +514,8 @@ GameWindow::GameWindow(QWidget* parent)
             ui.boardArea->update();
         });
 
-    computerTimer->start(5000);
+ //increase the interval of spawn
+    computerTimer->start(7500);
 
     // Keyboard shortcuts for gameplay and testing
 
