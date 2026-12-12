@@ -272,9 +272,11 @@ GameWindow::GameWindow(QWidget* parent)
 
     pagini->addWidget(paginaFinal);
 
+    auto* computerTimer = new QTimer(this);
+
     // Restart the match
     connect(butonRestart, &QPushButton::clicked, this,
-        [this, pagini, paginaJoc]()
+        [this, pagini, paginaJoc, computerTimer]()
         {
             game_.restart();
 
@@ -286,9 +288,8 @@ GameWindow::GameWindow(QWidget* parent)
 
             ui.boardArea->update();
             pagini->setCurrentWidget(paginaJoc);
+            computerTimer->start(7500);
         });
-
-
 
     ui.menuBar->hide();
     ui.mainToolBar->hide();
@@ -296,11 +297,12 @@ GameWindow::GameWindow(QWidget* parent)
 
     // Fade transition from menu to gameplay
     connect(butonStart, &QPushButton::clicked, this,
-        [this, pagini, paginaStart]()
+        [this, pagini, paginaStart, computerTimer]()
         {
             QPixmap captura = paginaStart->grab();
 
             pagini->setCurrentIndex(1);
+            computerTimer->start(7500);
 
             auto* tranzitie = new QLabel(pagini);
 
@@ -337,17 +339,18 @@ GameWindow::GameWindow(QWidget* parent)
     auto* gameTimer = new QTimer(this);
 
     connect(gameTimer, &QTimer::timeout, this,
-        [this, pagini, paginaFinal, mesajFinal]()
+        [this, pagini, paginaFinal, mesajFinal, computerTimer]()
         {
             if (pagini->currentIndex() != 1)
                 return;
 
             game_.update(0.016);
 
-
             // Check whether the match has ended
             if (game_.isGameOver())
             {
+                computerTimer->stop();
+
                 bool rosuDistrus =
                     game_.getBoard().getPlayerCastle().isDestroyed();
 
@@ -364,7 +367,6 @@ GameWindow::GameWindow(QWidget* parent)
                 pagini->setCurrentWidget(paginaFinal);
                 return;
             }
-
 
             ui.energyWidget->setEnergy(
                 game_.getPlayerEnergy(),
@@ -408,8 +410,6 @@ GameWindow::GameWindow(QWidget* parent)
     gameTimer->start(16);
 
     // Spawn computer-controlled soldiers
-    auto* computerTimer = new QTimer(this);
-
     connect(computerTimer, &QTimer::timeout, this,
         [this, pagini, bandaSus = true, tipUrmator = 0]() mutable
         {
@@ -427,34 +427,41 @@ GameWindow::GameWindow(QWidget* parent)
                     numarAlbastri++;
                 }
             }
-//decrease the limit for the maximum units
-            if (numarAlbastri >= 4)
+
+            if (numarAlbastri >= 3)
                 return;
 
-            int rosiiSus = 0;
-            int rosiiJos = 0;
+            int rosiiSus = 0, rosiiJos = 0;
+            int albastriSus = 0, albastriJos = 0;
 
             for (const auto& unit : game_.getUnits())
             {
-                if (unit && unit->isAlive() &&
-                    unit->getOwner() == PlayerSide::Player)
+                if (!unit || !unit->isAlive())
+                    continue;
+
+                if (unit->getOwner() == PlayerSide::Player)
                 {
-                    if (unit->getLane() == 0)
-                        rosiiSus++;
-                    else
-                        rosiiJos++;
+                    if (unit->getLane() == 0) rosiiSus++;
+                    else rosiiJos++;
+                }
+                else
+                {
+                    if (unit->getLane() == 0) albastriSus++;
+                    else albastriJos++;
                 }
             }
 
             Lane banda;
-
-            if (rosiiSus > rosiiJos)
+            if (rosiiJos > 0 && albastriJos == 0)
+                banda = Lane::Bottom;
+            else if (rosiiSus > 0 && albastriSus == 0)
                 banda = Lane::Top;
-            else if (rosiiJos > rosiiSus)
+            else if (albastriSus < albastriJos)
+                banda = Lane::Top;
+            else if (albastriJos < albastriSus)
                 banda = Lane::Bottom;
             else
                 banda = bandaSus ? Lane::Top : Lane::Bottom;
-
 
             // Select the next computer unit
             const UnitType tipuri[] = {
@@ -466,7 +473,6 @@ GameWindow::GameWindow(QWidget* parent)
             };
 
             UnitType tip = tipuri[tipUrmator];
-
 
             int rosiiPeBanda = 0;
             bool existaCavaler = false;
@@ -500,22 +506,16 @@ GameWindow::GameWindow(QWidget* parent)
             else if (existaAtacLaDistanta)
                 tip = UnitType::Cercetas;
 
-
             UnitStats stats = UnitStats::getDefaultsFor(tip);
-//            stats.speed = 500.0;
 
             if (game_.spawnUnit(tip, PlayerSide::Computer, banda, stats))
             {
                 tipUrmator = (tipUrmator + 1) % 5;
             }
 
-
             bandaSus = !bandaSus;
             ui.boardArea->update();
         });
-
- //increase the interval of spawn
-    computerTimer->start(7500);
 
     // Keyboard shortcuts for gameplay and testing
 
@@ -579,7 +579,7 @@ GameWindow::GameWindow(QWidget* parent)
     );
 
     connect(resetShortcut, &QShortcut::activated, this,
-        [this, pagini]()
+        [this, pagini, computerTimer]()
         {
             if (pagini->currentIndex() != 1)
                 return;
@@ -592,6 +592,7 @@ GameWindow::GameWindow(QWidget* parent)
             );
 
             ui.boardArea->update();
+            computerTimer->start(7500);
         });
 
     setWindowTitle("Castel Crush");
@@ -599,4 +600,5 @@ GameWindow::GameWindow(QWidget* parent)
 }
 
 GameWindow::~GameWindow()
-{}
+{
+}
