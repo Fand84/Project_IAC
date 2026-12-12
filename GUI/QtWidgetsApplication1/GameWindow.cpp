@@ -104,7 +104,7 @@ GameWindow::GameWindow(QWidget* parent)
             UnitStats stats = UnitStats::getDefaultsFor(tip);
 
             // Temporary movement speed for gameplay testing
-            stats.speed = 500.0;
+//            stats.speed = 500.0;
 
             if (game_.spawnUnit(tip, PlayerSide::Player, banda, stats))
             {
@@ -502,7 +502,7 @@ GameWindow::GameWindow(QWidget* parent)
 
 
             UnitStats stats = UnitStats::getDefaultsFor(tip);
-            stats.speed = 500.0;
+//            stats.speed = 500.0;
 
             if (game_.spawnUnit(tip, PlayerSide::Computer, banda, stats))
             {
