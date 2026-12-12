@@ -331,12 +331,12 @@ void BoardWidget::deseneazaUnitati(
         painter.drawPixmap(destinatie, *imagine, sursa);
 
         int maxHp = unit->getMaxHp();
-        if (maxHp > 0)
+        if (maxHp > 0 && unit->getHp() < maxHp)
         {
-            int baraLatime = 44;
-            int baraInaltime = 5;
+            int baraLatime = 36;
+            int baraInaltime = 4;
             int baraX = x - baraLatime / 2;
-            int baraY = destinatie.top() - 8;
+            int baraY = destinatie.top() - 4;
 
             double procentHp = std::clamp(
                 static_cast<double>(unit->getHp()) / maxHp,
@@ -344,19 +344,30 @@ void BoardWidget::deseneazaUnitati(
                 1.0
             );
 
-            painter.fillRect(
-                QRect(baraX - 1, baraY - 1, baraLatime + 2, baraInaltime + 2),
-                QColor(20, 20, 20, 200)
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing, true);
+
+    
+            painter.setPen(QPen(QColor(15, 15, 15, 220), 1));
+            painter.setBrush(QColor(25, 25, 25, 190));
+            painter.drawRoundedRect(
+                QRectF(baraX, baraY, baraLatime, baraInaltime),
+                2.0, 2.0
             );
 
+  
             QColor culoareHp = esteRosu
-                ? QColor(220, 60, 60)
-                : QColor(60, 145, 240);
+                ? QColor(225, 65, 65)
+                : QColor(65, 150, 245);
 
-            painter.fillRect(
-                QRect(baraX, baraY, static_cast<int>(baraLatime * procentHp), baraInaltime),
-                culoareHp
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(culoareHp);
+            painter.drawRoundedRect(
+                QRectF(baraX, baraY, baraLatime * procentHp, baraInaltime),
+                2.0, 2.0
             );
+
+            painter.restore();
         }
     }
 }
