@@ -1,201 +1,164 @@
 #include "Game.h"
 #include <cmath>
-
-
+#include <algorithm>
 
 Game::Game(double laneLength, int castleHp) noexcept
-
 	: board_(laneLength, castleHp) {
-
 }
 
-
-
 void Game::update(double deltaTime) {
-
 	if (!isRunning_ || board_.isGameOver()) {
-
 		return;
-
 	}
+
+	matchDuration_ += deltaTime;
 
 	if (playerEnergy_ < maxEnergy_) {
-
 		playerEnergy_ = std::min(maxEnergy_, playerEnergy_ + energyRegenRate_ * deltaTime);
-
 	}
 
-
-	for (const auto& unit : units_)
-	{
-		if (!unit || !unit->isAlive())
+	for (const auto& unit : units_) {
+		if (!unit || !unit->isAlive()) {
 			continue;
+		}
 
-		bool poateMerge = true;
+		unit->updateCooldown(deltaTime);
 
-		for (const auto& adversar : units_)
-		{
-			if (!adversar || !adversar->isAlive())
+		Unit* targetEnemy = nullptr;
+		double minDistance = unit->getRange() + 1.0;
+
+		for (const auto& other : units_) {
+			if (!other || !other->isAlive()) {
 				continue;
-
-			if (unit->getOwner() == adversar->getOwner() ||
-				unit->getLane() != adversar->getLane())
+			}
+			if (unit->getOwner() == other->getOwner() || unit->getLane() != other->getLane()) {
 				continue;
+			}
 
-			double distanta = adversar->getPositionX() - unit->getPositionX();
+			double distance = other->getPositionX() - unit->getPositionX();
+			bool isInFront = (unit->getOwner() == PlayerSide::Player)
+				? (distance >= 0.0)
+				: (distance <= 0.0);
 
-			bool inFata = unit->getOwner() == PlayerSide::Player
-				? distanta >= 0
-				: distanta <= 0;
-
-			if (inFata && std::abs(distanta) <= unit->getRange())
-			{
-				poateMerge = false;
-				break;
+			double absDistance = std::abs(distance);
+			if (isInFront && absDistance <= unit->getRange() && absDistance < minDistance) {
+				minDistance = absDistance;
+				targetEnemy = other.get();
 			}
 		}
 
-		if (poateMerge)
-			unit->move(deltaTime);
+		
+		if (targetEnemy != nullptr) {
+			if (unit->canAttack()) {
+				targetEnemy->takeDamage(unit->calculateAttackDamage());
+				unit->resetAttackTimer();
+			}
+			continue;
+		}
+
+	
+		double enemyCastleX = (unit->getOwner() == PlayerSide::Player)
+			? board_.getComputerSpawnX()
+			: board_.getPlayerSpawnX();
+
+		double distanceToCastle = std::abs(enemyCastleX - unit->getPositionX());
+
+		if (distanceToCastle <= unit->getRange()) {
+			if (unit->canAttack()) {
+				Castle& targetCastle = (unit->getOwner() == PlayerSide::Player)
+					? board_.getComputerCastle()
+					: board_.getPlayerCastle();
+
+				targetCastle.takeDamage(unit->calculateAttackDamage());
+				unit->resetAttackTimer();
+			}
+			continue;
+		}
+
+	
+		unit->move(deltaTime);
 	}
-
-
 
 
 	std::erase_if(units_, [](const std::unique_ptr<Unit>& unit) {
-
 		return !unit || !unit->isAlive();
-
 		});
 
-
-
 	if (board_.isGameOver()) {
-
 		isRunning_ = false;
-
 	}
-
 }
 
+bool Game::canPlaceUnit(int cost) const noexcept {
+	return isRunning_ && (playerEnergy_ >= static_cast<double>(cost));
+}
 
-bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane)
-{
+bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane) {
 	return spawnUnit(type, side, lane, UnitStats::getDefaultsFor(type));
 }
 
-
-bool Game::canPlaceUnit(int cost) const noexcept {
-
-	return isRunning_ && (playerEnergy_ >= static_cast<double>(cost));
-
-}
-
-
-
 bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane, const UnitStats& stats) {
-
 	if (side == PlayerSide::Player) {
-
 		if (!canPlaceUnit(stats.cost)) {
-
 			return false;
 		}
-
 		playerEnergy_ -= static_cast<double>(stats.cost);
-
+		playerUnitsSpawned_++;
 	}
 
-
-
 	const double startX = (side == PlayerSide::Player)
-
 		? board_.getPlayerSpawnX()
-
 		: board_.getComputerSpawnX();
 
+	const int laneIndex = static_cast<int>(lane);
 
-
-
-	int numarBanda = static_cast<int>(lane);
-
-	switch (type)
-	{
+	switch (type) {
 	case UnitType::Soldat:
-		units_.push_back(std::make_unique<Soldat>(side, numarBanda, startX, stats));
+		units_.push_back(std::make_unique<Soldat>(side, laneIndex, startX, stats));
 		break;
-
 	case UnitType::Tanc:
-		units_.push_back(std::make_unique<Tanc>(side, numarBanda, startX, stats));
+		units_.push_back(std::make_unique<Tanc>(side, laneIndex, startX, stats));
 		break;
-
 	case UnitType::Arcas:
-		units_.push_back(std::make_unique<Arcas>(side, numarBanda, startX, stats));
+		units_.push_back(std::make_unique<Arcas>(side, laneIndex, startX, stats));
 		break;
-
 	case UnitType::Cercetas:
-		units_.push_back(std::make_unique<Cercetas>(side, numarBanda, startX, stats));
+		units_.push_back(std::make_unique<Cercetas>(side, laneIndex, startX, stats));
 		break;
-
 	case UnitType::Mag:
-		units_.push_back(std::make_unique<Mag>(side, numarBanda, startX, stats));
+		units_.push_back(std::make_unique<Mag>(side, laneIndex, startX, stats));
 		break;
 	}
 
 	return true;
-
 }
-
-
 
 double Game::getPlayerEnergy() const noexcept {
-
 	return playerEnergy_;
-
 }
-
-
 
 double Game::getMaxEnergy() const noexcept {
-
 	return maxEnergy_;
-
 }
-
-
 
 const Board& Game::getBoard() const noexcept {
-
 	return board_;
-
 }
-
-
 
 const std::vector<std::unique_ptr<Unit>>& Game::getUnits() const noexcept {
-
 	return units_;
-
 }
-
-
 
 bool Game::isGameOver() const noexcept {
-
 	return board_.isGameOver();
-
 }
 
-
-
 void Game::restart() noexcept {
-
 	units_.clear();
-
 	playerEnergy_ = 5.0;
-
+	matchDuration_ = 0.0;
+	playerUnitsSpawned_ = 0;
+	resultSaved_ = false;
 	board_.reset();
-
 	isRunning_ = true;
-
 }
