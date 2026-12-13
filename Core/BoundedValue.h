@@ -1,6 +1,6 @@
 #pragma once
-#pragma once
 #include <algorithm>
+#include <ostream>
 #include <type_traits>
 
 template <typename T>
@@ -50,5 +50,23 @@ public:
 
     constexpr void resetToMax() noexcept {
         current_ = max_;
+    }
+
+    constexpr bool operator==(const BoundedValue& other) const noexcept = default;
+
+    constexpr BoundedValue& operator+=(T amount) noexcept {
+        increase(amount);
+        return *this;
+    }
+
+    constexpr BoundedValue& operator-=(T amount) noexcept {
+        if (amount > T{ 0 }) {
+            current_ = std::max(T{ 0 }, current_ - amount);
+        }
+        return *this;
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const BoundedValue& val) {
+        return os << val.current_ << '/' << val.max_;
     }
 };

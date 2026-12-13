@@ -19,4 +19,6 @@ struct UnitStats {
         }
         return {};
     }
+
+    constexpr bool operator==(const UnitStats& other) const noexcept = default;
 };

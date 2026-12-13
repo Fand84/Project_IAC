@@ -1,7 +1,9 @@
 #include "Game.h"
 #include <cmath>
 #include <algorithm>
-#include <iomanip>
+
+import Core.GameConfig;
+import Core.MatchLogger;
 
 Game::Game(double laneLength, int castleHp) noexcept
 	: board_(laneLength, castleHp) {
@@ -172,17 +174,15 @@ std::string Game::getWinnerText() const {
 }
 
 void Game::saveMatchResult() {
-	std::ofstream out("match_history.txt", std::ios::app);
-	if (!out.is_open()) {
-		return;
+	const bool saved = MatchLogger::saveMatch({
+		getWinnerText(),
+		matchDuration_,
+		playerUnitsSpawned_,
+		board_.getPlayerCastle().getCurrentHp(),
+		board_.getComputerCastle().getCurrentHp()
+		}, GameConfig::kHistoryFile);
+
+	if (saved) {
+		resultSaved_ = true;
 	}
-
-	out << "Rezultat: " << getWinnerText()
-		<< " | Durata: " << std::fixed << std::setprecision(1) << matchDuration_ << "s"
-		<< " | Unitati plasate: " << playerUnitsSpawned_
-		<< " | HP Rosu: " << board_.getPlayerCastle().getCurrentHp()
-		<< " | HP Albastru: " << board_.getComputerCastle().getCurrentHp()
-		<< '\n';
-
-	resultSaved_ = true;
 }
