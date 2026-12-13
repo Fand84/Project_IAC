@@ -12,10 +12,7 @@ void Game::update(double deltaTime) {
 	}
 
 	matchDuration_ += deltaTime;
-
-	if (playerEnergy_ < maxEnergy_) {
-		playerEnergy_ = std::min(maxEnergy_, playerEnergy_ + energyRegenRate_ * deltaTime);
-	}
+	board_.updateEnergy(deltaTime);
 
 	for (const auto& unit : units_) {
 		if (!unit || !unit->isAlive()) {
@@ -47,7 +44,6 @@ void Game::update(double deltaTime) {
 			}
 		}
 
-		
 		if (targetEnemy != nullptr) {
 			if (unit->canAttack()) {
 				targetEnemy->takeDamage(unit->calculateAttackDamage());
@@ -56,7 +52,6 @@ void Game::update(double deltaTime) {
 			continue;
 		}
 
-	
 		double enemyCastleX = (unit->getOwner() == PlayerSide::Player)
 			? board_.getComputerSpawnX()
 			: board_.getPlayerSpawnX();
@@ -75,10 +70,8 @@ void Game::update(double deltaTime) {
 			continue;
 		}
 
-	
 		unit->move(deltaTime);
 	}
-
 
 	std::erase_if(units_, [](const std::unique_ptr<Unit>& unit) {
 		return !unit || !unit->isAlive();
@@ -90,7 +83,7 @@ void Game::update(double deltaTime) {
 }
 
 bool Game::canPlaceUnit(int cost) const noexcept {
-	return isRunning_ && (playerEnergy_ >= static_cast<double>(cost));
+	return isRunning_ && board_.canAffordEnergy(cost);
 }
 
 bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane) {
@@ -99,10 +92,9 @@ bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane) {
 
 bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane, const UnitStats& stats) {
 	if (side == PlayerSide::Player) {
-		if (!canPlaceUnit(stats.cost)) {
+		if (!isRunning_ || !board_.spendPlayerEnergy(stats.cost)) {
 			return false;
 		}
-		playerEnergy_ -= static_cast<double>(stats.cost);
 		playerUnitsSpawned_++;
 	}
 
@@ -134,11 +126,11 @@ bool Game::spawnUnit(UnitType type, PlayerSide side, Lane lane, const UnitStats&
 }
 
 double Game::getPlayerEnergy() const noexcept {
-	return playerEnergy_;
+	return board_.getPlayerEnergy();
 }
 
 double Game::getMaxEnergy() const noexcept {
-	return maxEnergy_;
+	return board_.getMaxEnergy();
 }
 
 const Board& Game::getBoard() const noexcept {
@@ -155,7 +147,6 @@ bool Game::isGameOver() const noexcept {
 
 void Game::restart() noexcept {
 	units_.clear();
-	playerEnergy_ = 5.0;
 	matchDuration_ = 0.0;
 	playerUnitsSpawned_ = 0;
 	resultSaved_ = false;
