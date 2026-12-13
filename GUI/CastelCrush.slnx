@@ -2,5 +2,6 @@
   <Configurations>
     <Platform Name="x64" />
   </Configurations>
+  <Project Path="../Core/Core.vcxproj" Id="005edaef-675c-472b-bf87-6e559c1066c6" />
   <Project Path="QtWidgetsApplication1/CastelCrush.vcxproj" Id="c23f14f9-398e-47ad-a0b4-e6ea22ba8b1b" />
 </Solution>
