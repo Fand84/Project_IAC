@@ -15,10 +15,6 @@ private:
     Board board_;
     std::vector<std::unique_ptr<Unit>> units_;
 
-    double playerEnergy_{ 5.0 };
-    double maxEnergy_{ 10.0 };
-    double energyRegenRate_{ 1.0 };
-
     double matchDuration_{ 0.0 };
     int playerUnitsSpawned_{ 0 };
     bool isRunning_{ true };
@@ -40,6 +36,17 @@ public:
     [[nodiscard]] bool canPlaceUnit(int cost) const noexcept;
     [[nodiscard]] bool spawnUnit(UnitType type, PlayerSide side, Lane lane);
     [[nodiscard]] bool spawnUnit(UnitType type, PlayerSide side, Lane lane, const UnitStats& stats);
+
+    template <typename Predicate>
+    [[nodiscard]] int countUnitsIf(Predicate pred) const {
+        return static_cast<int>(std::count_if(
+            units_.begin(),
+            units_.end(),
+            [&pred](const std::unique_ptr<Unit>& unit) {
+                return unit && unit->isAlive() && pred(*unit);
+            }
+        ));
+    }
 
     [[nodiscard]] double getPlayerEnergy() const noexcept;
     [[nodiscard]] double getMaxEnergy() const noexcept;

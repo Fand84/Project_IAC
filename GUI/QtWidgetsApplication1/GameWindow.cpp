@@ -417,39 +417,26 @@ GameWindow::GameWindow(QWidget* parent)
                 return;
 
             // Limit the number of active computer units
-            int numarAlbastri = 0;
 
-            for (const auto& unit : game_.getUnits())
-            {
-                if (unit && unit->isAlive() &&
-                    unit->getOwner() == PlayerSide::Computer)
-                {
-                    numarAlbastri++;
-                }
-            }
+            const int numarAlbastri = game_.countUnitsIf([](const Unit& u) {
+                return u.getOwner() == PlayerSide::Computer;
+                });
 
             if (numarAlbastri >= 3)
                 return;
 
-            int rosiiSus = 0, rosiiJos = 0;
-            int albastriSus = 0, albastriJos = 0;
-
-            for (const auto& unit : game_.getUnits())
-            {
-                if (!unit || !unit->isAlive())
-                    continue;
-
-                if (unit->getOwner() == PlayerSide::Player)
-                {
-                    if (unit->getLane() == 0) rosiiSus++;
-                    else rosiiJos++;
-                }
-                else
-                {
-                    if (unit->getLane() == 0) albastriSus++;
-                    else albastriJos++;
-                }
-            }
+            const int rosiiSus = game_.countUnitsIf([](const Unit& u) {
+                return u.getOwner() == PlayerSide::Player && u.getLane() == 0;
+                });
+            const int rosiiJos = game_.countUnitsIf([](const Unit& u) {
+                return u.getOwner() == PlayerSide::Player && u.getLane() == 1;
+                });
+            const int albastriSus = game_.countUnitsIf([](const Unit& u) {
+                return u.getOwner() == PlayerSide::Computer && u.getLane() == 0;
+                });
+            const int albastriJos = game_.countUnitsIf([](const Unit& u) {
+                return u.getOwner() == PlayerSide::Computer && u.getLane() == 1;
+                });
 
             Lane banda;
             if (rosiiJos > 0 && albastriJos == 0)
