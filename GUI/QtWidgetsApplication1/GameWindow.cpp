@@ -103,9 +103,6 @@ GameWindow::GameWindow(QWidget* parent)
 
             UnitStats stats = UnitStats::getDefaultsFor(tip);
 
-            // Temporary movement speed for gameplay testing
-//            stats.speed = 500.0;
-
             if (game_.spawnUnit(tip, PlayerSide::Player, banda, stats))
             {
                 ui.energyWidget->setEnergy(
@@ -203,7 +200,6 @@ GameWindow::GameWindow(QWidget* parent)
     auto* layoutFinal = new QVBoxLayout(paginaFinal);
     auto* mesajFinal = new QLabel();
 
-
     mesajFinal->setAlignment(Qt::AlignCenter);
     mesajFinal->setMinimumHeight(110);
 
@@ -228,6 +224,20 @@ GameWindow::GameWindow(QWidget* parent)
 
     mesajFinal->setGraphicsEffect(umbraMesaj);
 
+    // Match summary details label
+    auto* detaliiFinal = new QLabel();
+    detaliiFinal->setAlignment(Qt::AlignCenter);
+    detaliiFinal->setStyleSheet(
+        "color: #FFF3D1;"
+        "font-family: Georgia;"
+        "font-size: 22px;"
+        "font-weight: bold;"
+        "background: rgba(25, 15, 5, 150);"
+        "border: 1px solid rgba(245, 196, 90, 120);"
+        "border-radius: 10px;"
+        "padding: 10px 24px;"
+    );
+
     auto* butonRestart = new QPushButton("JOACA DIN NOU");
     butonRestart->setFixedSize(360, 105);
     butonRestart->setCursor(Qt::PointingHandCursor);
@@ -242,7 +252,6 @@ GameWindow::GameWindow(QWidget* parent)
         "}"
         "QPushButton:hover { color: white; }"
     );
-
 
     // Golden decorative elements
     auto* ornamentSus = new QLabel("────── ◆ ──────");
@@ -259,16 +268,15 @@ GameWindow::GameWindow(QWidget* parent)
         "color: #F5C45A; font-size: 22px; background: transparent;"
     );
 
-
-
     layoutFinal->addStretch(3);
     layoutFinal->addWidget(ornamentSus);
     layoutFinal->addWidget(mesajFinal);
     layoutFinal->addWidget(ornamentJos);
-    layoutFinal->addSpacing(30);
+    layoutFinal->addSpacing(12);
+    layoutFinal->addWidget(detaliiFinal, 0, Qt::AlignHCenter);
+    layoutFinal->addSpacing(24);
     layoutFinal->addWidget(butonRestart, 0, Qt::AlignHCenter);
     layoutFinal->addStretch(5);
-
 
     pagini->addWidget(paginaFinal);
 
@@ -339,7 +347,7 @@ GameWindow::GameWindow(QWidget* parent)
     auto* gameTimer = new QTimer(this);
 
     connect(gameTimer, &QTimer::timeout, this,
-        [this, pagini, paginaFinal, mesajFinal, computerTimer]()
+        [this, pagini, paginaFinal, mesajFinal, detaliiFinal, computerTimer]()
         {
             if (pagini->currentIndex() != 1)
                 return;
@@ -351,18 +359,17 @@ GameWindow::GameWindow(QWidget* parent)
             {
                 computerTimer->stop();
 
-                bool rosuDistrus =
-                    game_.getBoard().getPlayerCastle().isDestroyed();
+                mesajFinal->setText(
+                    QString::fromStdString(game_.getWinnerText())
+                );
 
-                bool albastruDistrus =
-                    game_.getBoard().getComputerCastle().isDestroyed();
-
-                if (rosuDistrus && albastruDistrus)
-                    mesajFinal->setText("REMIZA!");
-                else if (albastruDistrus)
-                    mesajFinal->setText("VICTORIE!");
-                else
-                    mesajFinal->setText("INFRANGERE!");
+                detaliiFinal->setText(
+                    QString("Durata: %1 s  |  Unitati plasate: %2  |  HP Castel: %3 - %4")
+                    .arg(game_.getMatchDuration(), 0, 'f', 1)
+                    .arg(game_.getPlayerUnitsSpawned())
+                    .arg(game_.getBoard().getPlayerCastle().getCurrentHp())
+                    .arg(game_.getBoard().getComputerCastle().getCurrentHp())
+                );
 
                 pagini->setCurrentWidget(paginaFinal);
                 return;
@@ -417,7 +424,6 @@ GameWindow::GameWindow(QWidget* parent)
                 return;
 
             // Limit the number of active computer units
-
             const int numarAlbastri = game_.countUnitsIf([](const Unit& u) {
                 return u.getOwner() == PlayerSide::Computer;
                 });
