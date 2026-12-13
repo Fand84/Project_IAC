@@ -35,24 +35,24 @@ Castle& Board::getComputerCastle() noexcept {
 }
 
 double Board::getPlayerEnergy() const noexcept {
-    return playerEnergy_;
+    return playerEnergy_.getCurrent();
 }
 
 double Board::getMaxEnergy() const noexcept {
-    return maxEnergy_;
+    return playerEnergy_.getMax();
 }
 
-bool Board::spendPlayerEnergy(double cost) noexcept {
-    if (cost < 0.0 || playerEnergy_ < cost) {
-        return false;
-    }
-    playerEnergy_ -= cost;
-    return true;
+bool Board::canAffordEnergy(int cost) const noexcept {
+    return playerEnergy_.canAfford(cost);
+}
+
+bool Board::spendPlayerEnergy(int cost) noexcept {
+    return playerEnergy_.consume(cost);
 }
 
 void Board::updateEnergy(double deltaTime) noexcept {
-    if (deltaTime > 0.0 && !isGameOver()) {
-        playerEnergy_ = std::min(maxEnergy_, playerEnergy_ + energyRegenRate_ * deltaTime);
+    if (!isGameOver()) {
+        playerEnergy_.update(deltaTime);
     }
 }
 
@@ -71,5 +71,5 @@ bool Board::isComputerWinner() const noexcept {
 void Board::reset() noexcept {
     playerCastle_.reset();
     computerCastle_.reset();
-    playerEnergy_ = 5.0;
+    playerEnergy_.reset();
 }

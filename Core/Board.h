@@ -2,30 +2,33 @@
 
 #include <algorithm>
 #include <cstdint>
+#include "BoundedValue.h"
+#include "Energy.h"
 #include "Enums.h"
 
 class Castle {
 private:
-    int maxHp_{ 1000 };
-    int currentHp_{ 1000 };
+    BoundedValue<int> hp_{ 1000, 1000 };
     PlayerSide owner_{ PlayerSide::Player };
 
 public:
     explicit Castle(PlayerSide owner, int maxHp = 1000) noexcept
-        : maxHp_(maxHp), currentHp_(maxHp), owner_(owner) {
+        : hp_(maxHp, maxHp), owner_(owner) {
     }
 
-    [[nodiscard]] int getCurrentHp() const noexcept { return currentHp_; }
-    [[nodiscard]] int getMaxHp() const noexcept { return maxHp_; }
+    [[nodiscard]] int getCurrentHp() const noexcept { return hp_.getCurrent(); }
+    [[nodiscard]] int getMaxHp() const noexcept { return hp_.getMax(); }
     [[nodiscard]] PlayerSide getOwner() const noexcept { return owner_; }
-    [[nodiscard]] bool isDestroyed() const noexcept { return currentHp_ <= 0; }
+    [[nodiscard]] bool isDestroyed() const noexcept { return hp_.isEmpty(); }
 
     void takeDamage(int amount) noexcept {
-        currentHp_ = std::max(0, currentHp_ - amount);
+        if (amount > 0) {
+            hp_.resetTo(hp_.getCurrent() - amount);
+        }
     }
 
     void reset() noexcept {
-        currentHp_ = maxHp_;
+        hp_.resetToMax();
     }
 };
 
@@ -34,11 +37,7 @@ private:
     double laneLength_{ 1000.0 };
     Castle playerCastle_;
     Castle computerCastle_;
-
-  
-    double maxEnergy_{ 10.0 };
-    double playerEnergy_{ 5.0 };
-    double energyRegenRate_{ 1.0 };
+    Energy playerEnergy_{ 5.0, 10.0, 1.0 };
 
 public:
     explicit Board(double laneLength = 1000.0, int castleHp = 1000) noexcept;
@@ -55,7 +54,8 @@ public:
     // Metode pentru energie
     [[nodiscard]] double getPlayerEnergy() const noexcept;
     [[nodiscard]] double getMaxEnergy() const noexcept;
-    bool spendPlayerEnergy(double cost) noexcept;
+    [[nodiscard]] bool canAffordEnergy(int cost) const noexcept;
+    bool spendPlayerEnergy(int cost) noexcept;
     void updateEnergy(double deltaTime) noexcept;
 
     [[nodiscard]] bool isGameOver() const noexcept;
