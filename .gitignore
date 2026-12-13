@@ -57,3 +57,7 @@ Thumbs.db
 desktop.ini
 *.directory
 .vscode/
+
+# ==========================================
+# Fisiere generate la rularea jocului
+match_history.txt
