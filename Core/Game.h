@@ -9,6 +9,7 @@
 #include "Unit.h"
 #include "Enums.h"
 #include "UnitStats.h"
+#include <fstream>
 
 class Game {
 private:
@@ -20,7 +21,7 @@ private:
     bool isRunning_{ true };
     bool resultSaved_{ false };
 
-    void saveMatchResult() const;
+    void saveMatchResult();
 
 public:
     explicit Game(double laneLength = 1000.0, int castleHp = 1000) noexcept;
@@ -57,4 +58,7 @@ public:
     [[nodiscard]] std::string getWinnerText() const;
 
     void restart() noexcept;
+
+    [[nodiscard]] double getMatchDuration() const noexcept { return matchDuration_; }
+    [[nodiscard]] int getPlayerUnitsSpawned() const noexcept { return playerUnitsSpawned_; }
 };

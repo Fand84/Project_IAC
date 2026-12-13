@@ -1,6 +1,7 @@
 #include "Game.h"
 #include <cmath>
 #include <algorithm>
+#include <iomanip>
 
 Game::Game(double laneLength, int castleHp) noexcept
 	: board_(laneLength, castleHp) {
@@ -79,6 +80,9 @@ void Game::update(double deltaTime) {
 
 	if (board_.isGameOver()) {
 		isRunning_ = false;
+		if (!resultSaved_) {
+			saveMatchResult();
+		}
 	}
 }
 
@@ -152,4 +156,33 @@ void Game::restart() noexcept {
 	resultSaved_ = false;
 	board_.reset();
 	isRunning_ = true;
+}
+
+std::string Game::getWinnerText() const {
+	if (board_.isPlayerWinner()) {
+		return "VICTORIE!";
+	}
+	if (board_.isComputerWinner()) {
+		return "INFRANGERE!";
+	}
+	if (board_.isGameOver()) {
+		return "REMIZA!";
+	}
+	return "IN DESFASURARE";
+}
+
+void Game::saveMatchResult() {
+	std::ofstream out("match_history.txt", std::ios::app);
+	if (!out.is_open()) {
+		return;
+	}
+
+	out << "Rezultat: " << getWinnerText()
+		<< " | Durata: " << std::fixed << std::setprecision(1) << matchDuration_ << "s"
+		<< " | Unitati plasate: " << playerUnitsSpawned_
+		<< " | HP Rosu: " << board_.getPlayerCastle().getCurrentHp()
+		<< " | HP Albastru: " << board_.getComputerCastle().getCurrentHp()
+		<< '\n';
+
+	resultSaved_ = true;
 }
