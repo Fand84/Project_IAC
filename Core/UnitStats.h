@@ -11,11 +11,11 @@ struct UnitStats {
 
     [[nodiscard]] static constexpr UnitStats getDefaultsFor(UnitType type) noexcept {
         switch (type) {
-        case UnitType::Soldat:   return { 120, 15,  90.0, 3, 20.0, 1.0 };
-        case UnitType::Tanc:     return { 260, 20,  50.0, 5, 20.0, 1.5 };
-        case UnitType::Arcas:    return { 70, 18,  80.0, 3, 90.0, 1.2 };
-        case UnitType::Cercetas: return { 60, 10, 140.0, 2, 18.0, 0.8 };
-        case UnitType::Mag:      return { 80, 30,  70.0, 4, 70.0, 1.4 };
+        case UnitType::Soldat:   return { 120, 15, 450.0, 3, 20.0, 1.0 };
+        case UnitType::Tanc:     return { 260, 20, 250.0, 5, 20.0, 1.5 };
+        case UnitType::Arcas:    return { 70, 18, 400.0, 3, 260.0, 1.2 };
+        case UnitType::Cercetas: return { 60, 10, 700.0, 2, 18.0, 0.8 };
+        case UnitType::Mag:      return { 80, 30, 350.0, 4, 220.0, 1.4 };
         }
         return {};
     }

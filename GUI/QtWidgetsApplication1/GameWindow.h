@@ -2,6 +2,7 @@
 
 #include "../../Core/Game.h"
 #include <QtWidgets/QMainWindow>
+#include <QElapsedTimer>
 #include "ui_GameWindow.h"
 
 class GameWindow : public QMainWindow
@@ -15,4 +16,5 @@ public:
 private:
     Ui::GameWindowClass ui;
     Game game_;
+    QElapsedTimer gameClock_;
 };
