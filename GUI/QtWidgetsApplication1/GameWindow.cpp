@@ -14,6 +14,7 @@
 #include <QPropertyAnimation>
 #include <QTimer>
 #include <QIcon>
+#include <algorithm>
 
 GameWindow::GameWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -349,10 +350,16 @@ GameWindow::GameWindow(QWidget* parent)
     connect(gameTimer, &QTimer::timeout, this,
         [this, pagini, paginaFinal, mesajFinal, detaliiFinal, computerTimer]()
         {
+            const double deltaTime = std::clamp(
+                gameClock_.restart() / 1000.0,
+                0.0,
+                0.05
+            );
+
             if (pagini->currentIndex() != 1)
                 return;
 
-            game_.update(0.016);
+            game_.update(deltaTime);
 
             // Check whether the match has ended
             if (game_.isGameOver())
@@ -414,6 +421,7 @@ GameWindow::GameWindow(QWidget* parent)
             ui.boardArea->update();
         });
 
+    gameClock_.start();
     gameTimer->start(16);
 
     // Spawn computer-controlled soldiers
