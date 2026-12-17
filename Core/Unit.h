@@ -38,7 +38,7 @@ public:
     [[nodiscard]] double getPositionX() const noexcept { return positionX_; }
     [[nodiscard]] int getLane() const noexcept { return lane_; }
     [[nodiscard]] bool isAlive() const noexcept { return isAlive_; }
-
+    [[nodiscard]] double getSpeed() const noexcept { return stats_.speed; }
    
     [[nodiscard]] virtual std::string getTypeName() const = 0;
 
