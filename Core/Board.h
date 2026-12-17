@@ -37,7 +37,7 @@ private:
     double laneLength_{ 1000.0 };
     Castle playerCastle_;
     Castle computerCastle_;
-    Energy playerEnergy_{ 6.0, 10.0, 2.0 };
+    Energy playerEnergy_{ 6.0, 10.0, 1.0 };
 
 public:
     explicit Board(double laneLength = 1000.0, int castleHp = 1000) noexcept;
