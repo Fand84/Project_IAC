@@ -297,7 +297,8 @@ GameWindow::GameWindow(QWidget* parent)
 
             ui.boardArea->update();
             pagini->setCurrentWidget(paginaJoc);
-            computerTimer->start(7500);
+            energieAI_ = 6.0;
+            computerTimer->start(1000);
         });
 
     ui.menuBar->hide();
@@ -311,7 +312,8 @@ GameWindow::GameWindow(QWidget* parent)
             QPixmap captura = paginaStart->grab();
 
             pagini->setCurrentIndex(1);
-            computerTimer->start(7500);
+            energieAI_ = 6.0;
+            computerTimer->start(1000);
 
             auto* tranzitie = new QLabel(pagini);
 
@@ -424,19 +426,23 @@ GameWindow::GameWindow(QWidget* parent)
     gameClock_.start();
     gameTimer->start(16);
 
-    // Spawn computer-controlled soldiers
+    // Spawn computer-controlled units
     connect(computerTimer, &QTimer::timeout, this,
         [this, pagini, bandaSus = true, tipUrmator = 0]() mutable
         {
             if (pagini->currentIndex() != 1 || game_.isGameOver())
                 return;
 
+            // The timer ticks once per second: the AI gains +1 energy,
+            // exactly like the player (see Energy in Board.h), max 10
+            energieAI_ = std::min(energieAI_ + 1.0, 10.0);
+
             // Limit the number of active computer units
             const int numarAlbastri = game_.countUnitsIf([](const Unit& u) {
                 return u.getOwner() == PlayerSide::Computer;
                 });
 
-            if (numarAlbastri >= 3)
+            if (numarAlbastri >= 6)
                 return;
 
             const int rosiiSus = game_.countUnitsIf([](const Unit& u) {
@@ -509,8 +515,14 @@ GameWindow::GameWindow(QWidget* parent)
 
             UnitStats stats = UnitStats::getDefaultsFor(tip);
 
+            // Not enough energy: the AI waits and saves up
+            // (just like the player would)
+            if (energieAI_ < stats.cost)
+                return;
+
             if (game_.spawnUnit(tip, PlayerSide::Computer, banda, stats))
             {
+                energieAI_ -= stats.cost;
                 tipUrmator = (tipUrmator + 1) % 5;
             }
 
@@ -593,7 +605,8 @@ GameWindow::GameWindow(QWidget* parent)
             );
 
             ui.boardArea->update();
-            computerTimer->start(7500);
+            energieAI_ = 6.0;
+            computerTimer->start(1000);
         });
 
     setWindowTitle("Castel Crush");
