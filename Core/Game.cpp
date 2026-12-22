@@ -6,7 +6,10 @@ import Core.GameConfig;
 import Core.MatchLogger;
 
 // Minimum gap kept between two allies on the same lane (about one sprite width)
-constexpr double kAllySpacing = 50.0;
+constexpr double kAllySpacing = 65.0;
+
+// Small safety margin so units stop just inside their attack range
+constexpr double kRangeTolerance = 0.5;
 
 // Archers and mages attack from a distance
 static bool isRanged(const Unit& unit) {
@@ -56,10 +59,12 @@ void Game::update(double deltaTime) {
 				: (distance <= 0.0);
 
 			if (unit->getOwner() == other->getOwner()) {
-				// Ally: melee units may walk past ranged allies (archers and mages),
-				// so ranged units end up behind the front line.
-				// Ranged units queue behind any ally.
-				bool mustQueue = isRanged(*unit) || !isRanged(*other);
+				// Ally: only ranged units (archers and mages) queue, and only behind
+				// melee allies, so they stay behind the front line.
+				// They don't queue behind other ranged units: each one stops at its own
+				// range and attacks (otherwise the ones in the back would be out of range).
+				// Melee units never queue: they all walk up to the enemy and fight together.
+				bool mustQueue = isRanged(*unit) && !isRanged(*other);
 				if (mustQueue && distance != 0.0 && isInFront && std::abs(distance) < nearestAllyAhead) {
 					nearestAllyAhead = std::abs(distance);
 				}
@@ -103,9 +108,13 @@ void Game::update(double deltaTime) {
 		}
 
 		// How far the unit may move this frame:
-		// it stops exactly at attack range from the enemy in front, never past it,
-		// and keeps a small gap behind the ally in front.
-		double maxStep = std::max(0.0, nearestEnemyAhead - unit->getRange());
+		// it stops just inside attack range from the enemy in front, never past it,
+		// and keeps a gap behind the ally in front.
+		// Why "just inside" (kRangeTolerance)? Floating-point math is not exact:
+		// stopping at exactly "range" could leave the unit at range + 0.0000001,
+		// too far to attack and too close to move, so it would freeze.
+		double stopDistance = unit->getRange() - kRangeTolerance;
+		double maxStep = std::max(0.0, nearestEnemyAhead - stopDistance);
 		double maxStepAlly = std::max(0.0, nearestAllyAhead - kAllySpacing);
 		maxStep = std::min(maxStep, maxStepAlly);
 		double normalStep = unit->getSpeed() * deltaTime;
