@@ -437,13 +437,7 @@ GameWindow::GameWindow(QWidget* parent)
             // exactly like the player (see Energy in Board.h), max 10
             energieAI_ = std::min(energieAI_ + 1.0, 10.0);
 
-            // Limit the number of active computer units
-            const int numarAlbastri = game_.countUnitsIf([](const Unit& u) {
-                return u.getOwner() == PlayerSide::Computer;
-                });
-
-            if (numarAlbastri >= 6)
-                return;
+            // No unit limit: like the player, the AI is limited only by its energy
 
             const int rosiiSus = game_.countUnitsIf([](const Unit& u) {
                 return u.getOwner() == PlayerSide::Player && u.getLane() == 0;
@@ -470,7 +464,7 @@ GameWindow::GameWindow(QWidget* parent)
             else
                 banda = bandaSus ? Lane::Top : Lane::Bottom;
 
-            // Select the next computer unit
+            // Default choice: rotate through all unit types
             const UnitType tipuri[] = {
                 UnitType::Soldat,
                 UnitType::Tanc,
@@ -481,11 +475,10 @@ GameWindow::GameWindow(QWidget* parent)
 
             UnitType tip = tipuri[tipUrmator];
 
-            int rosiiPeBanda = 0;
-            bool existaCavaler = false;
-            bool existaAtacLaDistanta = false;
+            // Find the player unit closest to the AI castle on the selected lane
+            // (the most advanced one, so the biggest positionX)
+            const Unit* celMaiAproape = nullptr;
 
-            // Check enemy units on the selected lane
             for (const auto& unit : game_.getUnits())
             {
                 if (!unit || !unit->isAlive())
@@ -495,23 +488,26 @@ GameWindow::GameWindow(QWidget* parent)
                     unit->getLane() != static_cast<int>(banda))
                     continue;
 
-                rosiiPeBanda++;
-
-                if (unit->getType() == UnitType::Tanc)
-                    existaCavaler = true;
-
-                if (unit->getType() == UnitType::Arcas ||
-                    unit->getType() == UnitType::Mag)
-                    existaAtacLaDistanta = true;
+                if (celMaiAproape == nullptr ||
+                    unit->getPositionX() > celMaiAproape->getPositionX())
+                {
+                    celMaiAproape = unit.get();
+                }
             }
 
-            // Choose a unit based on the enemy threat
-            if (rosiiPeBanda >= 3)
-                tip = UnitType::Tanc;
-            else if (existaCavaler)
-                tip = UnitType::Mag;
-            else if (existaAtacLaDistanta)
-                tip = UnitType::Cercetas;
+            // If there is an enemy on the lane, send the unit that beats it
+            // (chosen from 1-vs-1 tests)
+            if (celMaiAproape != nullptr)
+            {
+                switch (celMaiAproape->getType())
+                {
+                case UnitType::Soldat:   tip = UnitType::Mag;    break;
+                case UnitType::Tanc:     tip = UnitType::Tanc;   break;
+                case UnitType::Arcas:    tip = UnitType::Soldat; break;
+                case UnitType::Cercetas: tip = UnitType::Soldat; break;
+                case UnitType::Mag:      tip = UnitType::Tanc;   break;
+                }
+            }
 
             UnitStats stats = UnitStats::getDefaultsFor(tip);
 
