@@ -71,5 +71,6 @@ bool Board::isComputerWinner() const noexcept {
 void Board::reset() noexcept {
     playerCastle_.reset();
     computerCastle_.reset();
-    playerEnergy_.reset();
+    // Same starting energy as the first match (see playerEnergy_ in Board.h)
+    playerEnergy_.reset(6.0);
 }
