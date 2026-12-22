@@ -12,12 +12,10 @@
 #include <QMouseEvent>
 #include <cmath>
 #include <algorithm>
-#include <map>
 
 BoardWidget::BoardWidget(QWidget* parent)
     : QWidget(parent)
-{
-}
+{}
 
 void BoardWidget::setBoard(const Board* board)
 {
@@ -37,8 +35,8 @@ void BoardWidget::paintEvent(QPaintEvent*)
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     // Arena background.
- // static = the image is loaded only once, on the first paint,
- // not on every frame (decoding a large PNG is very slow)
+    // static = the image is loaded only once, on the first paint,
+    // not on every frame (decoding a large PNG is very slow)
     static const QPixmap arena(":/images/arena.png");
 
     if (arena.isNull())
@@ -147,19 +145,12 @@ void BoardWidget::paintEvent(QPaintEvent*)
     deseneazaViata(painter);
 }
 
-void BoardWidget::deseneazaUnitati(
-    QPainter& painter, int inceput, int sfarsit,
-    int liniaSus, int liniaJos) const
+// ---------- Helper functions for drawing units (visible only in this file) ----------
+
+// Picks the sprite sheet for a unit, based on its type and team
+static const QPixmap& alegeImagine(const Unit& unit)
 {
-    if (game_ == nullptr)
-        return;
-
-    double lungimeBanda = game_->getBoard().getLaneLength();
-
-    if (lungimeBanda <= 0)
-        return;
-
-   
+    // Loaded only once (static), not on every frame
     static const QPixmap soldatRosu(":/images/Personaje/soldat.png");
     static const QPixmap soldatAlbastru(":/images/Personaje/soldat_albastru.png");
 
@@ -175,11 +166,150 @@ void BoardWidget::deseneazaUnitati(
     static const QPixmap magRosu(":/images/Personaje/mag.png");
     static const QPixmap magAlbastru(":/images/Personaje/mag_albastru.png");
 
+    bool esteRosu = unit.getOwner() == PlayerSide::Player;
+
+    switch (unit.getType())
+    {
+    case UnitType::Tanc:
+        return esteRosu ? cavalerRosu : cavalerAlbastru;
+
+    case UnitType::Arcas:
+        return esteRosu ? arcasRosu : arcasAlbastru;
+
+    case UnitType::Cercetas:
+        return esteRosu ? cercetasRosu : cercetasAlbastru;
+
+    case UnitType::Mag:
+        return esteRosu ? magRosu : magAlbastru;
+
+    default: // Soldat
+        return esteRosu ? soldatRosu : soldatAlbastru;
+    }
+}
+
+// Size (in pixels) at which each unit is drawn on screen
+static QSize dimensiuneSprite(const Unit& unit)
+{
+    bool esteRosu = unit.getOwner() == PlayerSide::Player;
+
+    switch (unit.getType())
+    {
+    case UnitType::Soldat:
+        return esteRosu ? QSize(64, 88) : QSize(70, 96);
+
+    case UnitType::Tanc:
+        return QSize(80, 108);
+
+    case UnitType::Arcas:
+        return QSize(60, 85);
+
+    case UnitType::Cercetas:
+        return QSize(58, 83);
+
+    case UnitType::Mag:
+        return QSize(65, 95);
+    }
+
+    return QSize(70, 96);
+}
+
+// True if the unit is attacking right now
+// (an enemy in front of it, or the enemy castle, is within its range)
+static bool esteInAtac(const Unit& unit, const Game& game)
+{
+    bool esteRosu = unit.getOwner() == PlayerSide::Player;
+
+    for (const auto& adversar : game.getUnits())
+    {
+        if (!adversar || !adversar->isAlive())
+            continue;
+
+        if (adversar->getOwner() == unit.getOwner() ||
+            adversar->getLane() != unit.getLane())
+            continue;
+
+        double diferenta = adversar->getPositionX() - unit.getPositionX();
+
+        // Distance measured in the direction the unit walks
+        // (red walks to the right, blue walks to the left)
+        double distantaInFata = esteRosu ? diferenta : -diferenta;
+
+        if (distantaInFata >= 0 && distantaInFata <= unit.getRange())
+            return true;
+    }
+
+    double xCastelInamic = esteRosu
+        ? game.getBoard().getComputerSpawnX()
+        : game.getBoard().getPlayerSpawnX();
+
+    return std::abs(xCastelInamic - unit.getPositionX()) <= unit.getRange();
+}
+
+// Draws a small HP bar above a unit, at (x, y)
+static void deseneazaBaraHp(QPainter& painter, const Unit& unit, int x, int y)
+{
+    int maxHp = unit.getMaxHp();
+
+    // The bar is shown only when the unit is damaged
+    if (maxHp <= 0 || unit.getHp() >= maxHp)
+        return;
+
+    int baraLatime = 36;
+    int baraInaltime = 4;
+    int baraX = x - baraLatime / 2;
+
+    double procentHp = std::clamp(
+        static_cast<double>(unit.getHp()) / maxHp,
+        0.0,
+        1.0
+    );
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    // Dark background of the bar
+    painter.setPen(QPen(QColor(15, 15, 15, 220), 1));
+    painter.setBrush(QColor(25, 25, 25, 190));
+    painter.drawRoundedRect(
+        QRectF(baraX, y, baraLatime, baraInaltime),
+        2.0, 2.0
+    );
+
+    // Colored part, proportional to the remaining HP
+    QColor culoareHp = (unit.getOwner() == PlayerSide::Player)
+        ? QColor(225, 65, 65)
+        : QColor(65, 150, 245);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(culoareHp);
+    painter.drawRoundedRect(
+        QRectF(baraX, y, baraLatime * procentHp, baraInaltime),
+        2.0, 2.0
+    );
+
+    painter.restore();
+}
+
+// ---------- Drawing all units ----------
+
+void BoardWidget::deseneazaUnitati(
+    QPainter& painter, int inceput, int sfarsit,
+    int liniaSus, int liniaJos) const
+{
+    if (game_ == nullptr)
+        return;
+
+    double lungimeBanda = game_->getBoard().getLaneLength();
+
+    if (lungimeBanda <= 0)
+        return;
+
     for (const auto& unit : game_->getUnits())
     {
         if (!unit || !unit->isAlive())
             continue;
 
+        // Position on screen: lane progress (0..1) mapped between the two castles
         double progres = unit->getPositionX() / lungimeBanda;
 
         int x = inceput +
@@ -191,31 +321,10 @@ void BoardWidget::deseneazaUnitati(
 
         bool esteRosu = unit->getOwner() == PlayerSide::Player;
 
-        const QPixmap* imagine = esteRosu ? &soldatRosu : &soldatAlbastru;
+        const QPixmap& imagine = alegeImagine(*unit);
 
-        switch (unit->getType())
-        {
-        case UnitType::Soldat:
-            break;
-
-        case UnitType::Tanc:
-            imagine = esteRosu ? &cavalerRosu : &cavalerAlbastru;
-            break;
-
-        case UnitType::Arcas:
-            imagine = esteRosu ? &arcasRosu : &arcasAlbastru;
-            break;
-
-        case UnitType::Cercetas:
-            imagine = esteRosu ? &cercetasRosu : &cercetasAlbastru;
-            break;
-
-        case UnitType::Mag:
-            imagine = esteRosu ? &magRosu : &magAlbastru;
-            break;
-        }
-
-        if (imagine->isNull())
+        // Missing image: draw a colored circle instead
+        if (imagine.isNull())
         {
             painter.setPen(Qt::black);
             painter.setBrush(esteRosu
@@ -227,10 +336,11 @@ void BoardWidget::deseneazaUnitati(
         }
 
         // Each sprite sheet has 4 columns and 2 rows
-        int latimeCadru = imagine->width() / 4;
-        int inaltimeCadru = imagine->height() / 2;
+        // (row 0 = walking, row 1 = attacking)
+        int latimeCadru = imagine.width() / 4;
+        int inaltimeCadru = imagine.height() / 2;
 
-        double distanta = esteRosu
+        double distantaParcursa = esteRosu
             ? unit->getPositionX()
             : lungimeBanda - unit->getPositionX();
 
@@ -238,53 +348,15 @@ void BoardWidget::deseneazaUnitati(
             ? unit->getPositionX() >= lungimeBanda
             : unit->getPositionX() <= 0.0;
 
-       
-        bool inAtac = false;
-
-        for (const auto& adversar : game_->getUnits())
-        {
-            if (!adversar || !adversar->isAlive())
-                continue;
-
-            if (adversar->getOwner() == unit->getOwner() ||
-                adversar->getLane() != unit->getLane())
-                continue;
-
-            double diferenta =
-                adversar->getPositionX() - unit->getPositionX();
-
-            bool adversarInRaza = esteRosu
-                ? diferenta >= 0 && diferenta <= unit->getRange()
-                : diferenta <= 0 && -diferenta <= unit->getRange();
-
-            if (adversarInRaza)
-            {
-                inAtac = true;
-                break;
-            }
-        }
-
-   
-        if (!inAtac)
-        {
-            double xCastelInamic = esteRosu
-                ? game_->getBoard().getComputerSpawnX()
-                : game_->getBoard().getPlayerSpawnX();
-
-            if (std::abs(xCastelInamic - unit->getPositionX()) <= unit->getRange())
-            {
-                inAtac = true;
-            }
-        }
-
-  
+        // Walking: the frame changes with the distance travelled
         int cadru = ajunsLaCastel
             ? 0
-            : static_cast<int>(distanta / 9.0) % 4;
+            : static_cast<int>(distantaParcursa / 9.0) % 4;
 
         int rand = 0;
 
-        if (inAtac)
+        // Attacking: second row, the frame changes with time
+        if (esteInAtac(*unit, *game_))
         {
             rand = 1;
             cadru = static_cast<int>(
@@ -299,89 +371,18 @@ void BoardWidget::deseneazaUnitati(
             inaltimeCadru
         );
 
-    
-        int latime = 70;
-        int inaltime = 96;
-
-        switch (unit->getType())
-        {
-        case UnitType::Soldat:
-            if (esteRosu)
-            {
-                latime = 64;
-                inaltime = 88;
-            }
-            break;
-
-        case UnitType::Tanc:
-            latime = 80;
-            inaltime = 108;
-            break;
-
-        case UnitType::Arcas:
-            latime = 60;
-            inaltime = 85;
-            break;
-
-        case UnitType::Cercetas:
-            latime = 58;
-            inaltime = 83;
-            break;
-
-        case UnitType::Mag:
-            latime = 65;
-            inaltime = 95;
-            break;
-        }
+        QSize dimensiune = dimensiuneSprite(*unit);
 
         QRect destinatie(
-            x - latime / 2,
-            y + 12 - inaltime,
-            latime,
-            inaltime
+            x - dimensiune.width() / 2,
+            y + 12 - dimensiune.height(),
+            dimensiune.width(),
+            dimensiune.height()
         );
 
-        painter.drawPixmap(destinatie, *imagine, sursa);
+        painter.drawPixmap(destinatie, imagine, sursa);
 
-        int maxHp = unit->getMaxHp();
-        if (maxHp > 0 && unit->getHp() < maxHp)
-        {
-            int baraLatime = 36;
-            int baraInaltime = 4;
-            int baraX = x - baraLatime / 2;
-            int baraY = destinatie.top() - 4;
-
-            double procentHp = std::clamp(
-                static_cast<double>(unit->getHp()) / maxHp,
-                0.0,
-                1.0
-            );
-
-            painter.save();
-            painter.setRenderHint(QPainter::Antialiasing, true);
-
-    
-            painter.setPen(QPen(QColor(15, 15, 15, 220), 1));
-            painter.setBrush(QColor(25, 25, 25, 190));
-            painter.drawRoundedRect(
-                QRectF(baraX, baraY, baraLatime, baraInaltime),
-                2.0, 2.0
-            );
-
-  
-            QColor culoareHp = esteRosu
-                ? QColor(225, 65, 65)
-                : QColor(65, 150, 245);
-
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(culoareHp);
-            painter.drawRoundedRect(
-                QRectF(baraX, baraY, baraLatime * procentHp, baraInaltime),
-                2.0, 2.0
-            );
-
-            painter.restore();
-        }
+        deseneazaBaraHp(painter, *unit, x, destinatie.top() - 4);
     }
 }
 
@@ -393,7 +394,6 @@ void BoardWidget::deseneazaViata(QPainter& painter) const
     const Castle& rosu = board_->getPlayerCastle();
     const Castle& albastru = board_->getComputerCastle();
 
-    
     auto deseneazaBara = [&painter](
         const Castle& castel, const QString& nume, int x)
         {
