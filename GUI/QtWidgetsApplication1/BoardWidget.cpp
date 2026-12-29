@@ -12,6 +12,7 @@
 #include <QMouseEvent>
 #include <cmath>
 #include <algorithm>
+#include <map>
 
 BoardWidget::BoardWidget(QWidget* parent)
     : QWidget(parent)
@@ -30,14 +31,15 @@ void BoardWidget::setGame(const Game* game)
     update();
 }
 
-// Main rendering function
 void BoardWidget::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    // Draw the arena background
-    QPixmap arena(":/images/arena.png");
+    // Arena background.
+ // static = the image is loaded only once, on the first paint,
+ // not on every frame (decoding a large PNG is very slow)
+    static const QPixmap arena(":/images/arena.png");
 
     if (arena.isNull())
     {
@@ -49,23 +51,43 @@ void BoardWidget::paintEvent(QPaintEvent*)
 
     painter.drawPixmap(rect(), arena);
 
-    // Select castle images based on HP
-    auto stareCastel = [](const Castle& castel) -> QString
+    // Castle images, also loaded only once.
+    // Index in the array: 0 = normal, 1 = damaged, 2 = heavily damaged, 3 = destroyed
+    static const QPixmap castelRosu[4] = {
+        QPixmap(":/images/castel_rosu_normal.png"),
+        QPixmap(":/images/castel_rosu_deteriorat.png"),
+        QPixmap(":/images/castel_rosu_grav_deteriorat.png"),
+        QPixmap(":/images/castel_rosu_distrus.png")
+    };
+
+    // The blue castle is mirrored so it faces left.
+    // We mirror it only once, here.
+    static const QTransform oglinda = QTransform().scale(-1, 1);
+
+    static const QPixmap castelAlbastru[4] = {
+        QPixmap(":/images/castel_albastru_normal.png").transformed(oglinda),
+        QPixmap(":/images/castel_albastru_deteriorat.png").transformed(oglinda),
+        QPixmap(":/images/castel_albastru_grav_deteriorat.png").transformed(oglinda),
+        QPixmap(":/images/castel_albastru_distrus.png").transformed(oglinda)
+    };
+
+    // Pick the castle state based on its remaining HP
+    auto stareCastel = [](const Castle& castel) -> int
         {
             if (castel.getCurrentHp() <= 0)
-                return "distrus";
+                return 3; // destroyed
 
             if (castel.getCurrentHp() <= castel.getMaxHp() / 2)
-                return "grav_deteriorat";
+                return 2; // heavily damaged
 
             if (castel.getCurrentHp() <= castel.getMaxHp() * 3 / 4)
-                return "deteriorat";
+                return 1; // damaged
 
-            return "normal";
+            return 0; // normal
         };
 
-    QString stareRosu = "normal";
-    QString stareAlbastru = "normal";
+    int stareRosu = 0;
+    int stareAlbastru = 0;
 
     if (board_ != nullptr)
     {
@@ -73,18 +95,8 @@ void BoardWidget::paintEvent(QPaintEvent*)
         stareAlbastru = stareCastel(board_->getComputerCastle());
     }
 
-    QPixmap imagineRosie(
-        QString(":/images/castel_rosu_%1.png").arg(stareRosu)
-    );
-
-    QPixmap imagineAlbastra(
-        QString(":/images/castel_albastru_%1.png").arg(stareAlbastru)
-    );
-
-    QPixmap imagineAlbastraOglindita = imagineAlbastra.transformed(
-        QTransform().scale(-1, 1),
-        Qt::FastTransformation
-    );
+    const QPixmap& imagineRosie = castelRosu[stareRosu];
+    const QPixmap& imagineAlbastra = castelAlbastru[stareAlbastru];
 
     int latimeCastel = width() / 5;
     int inaltimeCastel = height() / 2;
@@ -106,6 +118,7 @@ void BoardWidget::paintEvent(QPaintEvent*)
     int xRosu = margine;
     int xAlbastru = width() - margine - dimensiuneAlbastra.width();
 
+    // Draw one castle on each lane (top and bottom)
     for (int i = 0; i < 2; i++)
     {
         int linie = (i == 0) ? liniaSus : liniaJos;
@@ -119,7 +132,7 @@ void BoardWidget::paintEvent(QPaintEvent*)
         painter.drawPixmap(
             QRect(xAlbastru, linie - dimensiuneAlbastra.height(),
                 dimensiuneAlbastra.width(), dimensiuneAlbastra.height()),
-            imagineAlbastraOglindita
+            imagineAlbastra
         );
     }
 

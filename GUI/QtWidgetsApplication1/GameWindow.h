@@ -17,4 +17,8 @@ private:
     Ui::GameWindowClass ui;
     Game game_;
     QElapsedTimer gameClock_;
+
+    // Computer energy: same rules as the player
+    // (starts at 6, +1 per second, max 10)
+    double energieAI_{ 6.0 };
 };

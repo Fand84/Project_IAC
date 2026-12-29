@@ -5,9 +5,16 @@
 import Core.GameConfig;
 import Core.MatchLogger;
 
-Game::Game(double laneLength, int castleHp) noexcept
-	: board_(laneLength, castleHp) {
+// Minimum gap kept between two allies on the same lane (about one sprite width)
+constexpr double kAllySpacing = 50.0;
+
+// Archers and mages attack from a distance
+static bool isRanged(const Unit& unit) {
+	return unit.getType() == UnitType::Arcas || unit.getType() == UnitType::Mag;
 }
+
+Game::Game(double laneLength, int castleHp) noexcept
+	: board_(laneLength, castleHp) {}
 
 void Game::update(double deltaTime) {
 	if (!isRunning_ || board_.isGameOver()) {
@@ -27,11 +34,19 @@ void Game::update(double deltaTime) {
 		Unit* targetEnemy = nullptr;
 		double minDistance = unit->getRange() + 1.0;
 
+		// Distance to the closest enemy in front, regardless of range.
+		// Used below so the unit can't "jump over" an enemy in a single frame.
+		double nearestEnemyAhead = board_.getLaneLength();
+
+		// Distance to the closest ally in front that this unit should not walk through.
+		// Used below so allies queue one behind another instead of piling up.
+		double nearestAllyAhead = board_.getLaneLength();
+
 		for (const auto& other : units_) {
 			if (!other || !other->isAlive()) {
 				continue;
 			}
-			if (unit->getOwner() == other->getOwner() || unit->getLane() != other->getLane()) {
+			if (unit.get() == other.get() || unit->getLane() != other->getLane()) {
 				continue;
 			}
 
@@ -40,7 +55,21 @@ void Game::update(double deltaTime) {
 				? (distance >= 0.0)
 				: (distance <= 0.0);
 
+			if (unit->getOwner() == other->getOwner()) {
+				// Ally: melee units may walk past ranged allies (archers and mages),
+				// so ranged units end up behind the front line.
+				// Ranged units queue behind any ally.
+				bool mustQueue = isRanged(*unit) || !isRanged(*other);
+				if (mustQueue && distance != 0.0 && isInFront && std::abs(distance) < nearestAllyAhead) {
+					nearestAllyAhead = std::abs(distance);
+				}
+				continue;
+			}
+
 			double absDistance = std::abs(distance);
+			if (isInFront && absDistance < nearestEnemyAhead) {
+				nearestEnemyAhead = absDistance;
+			}
 			if (isInFront && absDistance <= unit->getRange() && absDistance < minDistance) {
 				minDistance = absDistance;
 				targetEnemy = other.get();
@@ -73,7 +102,20 @@ void Game::update(double deltaTime) {
 			continue;
 		}
 
-		unit->move(deltaTime);
+		// How far the unit may move this frame:
+		// it stops exactly at attack range from the enemy in front, never past it,
+		// and keeps a small gap behind the ally in front.
+		double maxStep = std::max(0.0, nearestEnemyAhead - unit->getRange());
+		double maxStepAlly = std::max(0.0, nearestAllyAhead - kAllySpacing);
+		maxStep = std::min(maxStep, maxStepAlly);
+		double normalStep = unit->getSpeed() * deltaTime;
+
+		if (normalStep > maxStep) {
+			unit->move(maxStep / unit->getSpeed());
+		}
+		else {
+			unit->move(deltaTime);
+		}
 	}
 
 	std::erase_if(units_, [](const std::unique_ptr<Unit>& unit) {
